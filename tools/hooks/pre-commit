@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ligado por: git config core.hooksPath tools/hooks   (docs/repositorio.md)
+exec python -I "$(git rev-parse --show-toplevel)/tools/check_commit.py"

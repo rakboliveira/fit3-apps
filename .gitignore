@@ -1,0 +1,29 @@
+# gerado
+/build/
+__pycache__/
+*.pyc
+
+# firmware da Samsung, pacotes gerados a partir dele, imagens extraídas e apps compilados: nunca no git
+/local/
+*.bin
+*.fwd
+*.img
+*.elf
+*.hex
+*.f3x
+*.f3a
+*.apk
+*.zip
+*.7z
+*.tar
+*.gz
+stock*
+
+# gravações dos sensores baixadas do relógio (dados de saúde)
+gravacoes-*/
+exp[0-9][0-9]*
+*.csv
+
+# configuração pessoal (ex.: F3_ADDR, o endereço Bluetooth da pulseira)
+.env
+*.local
