@@ -38,4 +38,13 @@ O build usa as funções do toolkit (`f3x.compile_app`, `f3x.pack`) e passa `lib
 
 ## Capturas de tela
 
-O emulador do toolkit tira capturas (`src/emu/screenshot.py`) se tiver as fontes em `fit3-toolkit/local/assets/fonts/`. Elas vêm do relógio (`f3_pull.py`) ou são substitutas geradas com `lv_font_conv` a partir do Roboto, com os mesmos nomes `FONT_ROBOTO_*` do firmware. O emulador não desenha caixas quadradas sem arredondamento: todo ponto ou marca usa raio.
+As capturas precisam das fontes que o firmware carrega. As do relógio são da Samsung e não vêm para cá; `tools/fontes.py` gera substitutas a partir do Roboto oficial
+(Apache-2.0, `roboto-unhinted.zip` da versão v2.138 em github.com/googlefonts/roboto) com o `lv_font_conv` (npm, versão 1.5.3), nos mesmos nomes `FONT_ROBOTO_*`, em `local/fonts/` (ignorada pelo git):
+
+```
+npm install --prefix <pasta> lv_font_conv@1.5.3
+python -I tools/fontes.py <pasta do Roboto> <pasta>/node_modules/.bin/lv_font_conv.cmd
+python -I tests/shots_nivel.py          # docs/nivel-telas.png
+```
+
+O texto sai um pouco diferente do relógio (outra conversão do Roboto); o layout e as cores são os do firmware. O emulador não desenha caixas quadradas sem arredondamento: todo ponto ou marca usa raio.
