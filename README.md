@@ -6,6 +6,7 @@ Apps nativos (`.f3x`) para a Samsung Galaxy Fit3 (SM-R390, firmware **R390XXU0AZ
 |---|---|---|
 | `apps/explorador` | uma tela por sensor, valores ao vivo e gravação dos dados brutos (até 4 KB) em `/user/expNN.bin` | emulador (64 + 3 verificações); não testado no relógio |
 | `apps/nivel` | nível de bolha com o acelerômetro; "Zerar" guarda o zero em `/user/nivel.bin` | emulador (30 + 3 verificações); não testado no relógio. Sentido dos eixos a confirmar |
+| `apps/contador` | contador de repetições com BPM; resumo das séries em `/user/contador.txt`, que `tools/contador_csv.py` converte em CSV ([docs/contador.md](docs/contador.md)) | emulador (60 + 4 verificações); não testado no relógio. Limites a calibrar com gravações reais |
 
 ![Nível de bolha no emulador: plano, inclinado, na borda, sem sensor](docs/nivel-telas.png)
 

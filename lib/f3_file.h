@@ -20,4 +20,11 @@ H int file_save(const char *path, const void *p, u32 n) {
 }
 /* lê exatamente `n` bytes; 1 = leu tudo. (É o blob_load do ui.h, com nome do mesmo estilo.) */
 H int file_load(const char *path, void *p, u32 n) { return blob_load(path, p, n); }
+/* lê até `max` bytes de um arquivo de tamanho desconhecido; devolve quantos leu, ou -1 se não abriu */
+H i32 file_read(const char *path, void *p, u32 max) {
+    i32 fd = f_open(path, "r");
+    if (fd < 0) return -1;
+    u32 got = 0; while (got < max) { i32 r = f_read(fd, (u8 *)p + got, max - got); if (r <= 0) break; got += (u32)r; }
+    f_close(fd); return (i32)got;
+}
 #endif

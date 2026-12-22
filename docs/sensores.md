@@ -40,7 +40,7 @@ O callback recebe um registro: byte 0 = id do sensor, dados a partir do byte 8.
 6. Sem ponto flutuante e sem divisão de 64 bits (não há libgcc): `milli()` converte os floats com inteiros.
 7. Sem variáveis globais graváveis. A "caixa postal" de `f3_sensor.h` é uma palavra `const volatile` da própria imagem, que fica na RAM quando o app é instalado: por isso um app com sensores **só funciona como `.f3x`**.
 8. Nada roda no boot. Nunca mexer no código de boot nem no triplo clique do botão (SOS).
-9. **Um sensor por vez** com o `lib/` atual: há uma caixa postal só por app, e `sensor_off` a zera. Um app com dois sensores (ex.: acelerômetro + batimentos) precisa estender `f3_sensor.h` antes.
+9. **Dois sensores ou mais: um estado só.** Há uma caixa postal por app. Cada sensor tem o seu `SensorLink`, todos ligados com `sensor_on` e o **mesmo** estado (outro estado recebe `SENSOR_BUSY`), e o callback separa pelo byte 0. Para desligar, use `sensors_off` com todos de uma vez: `sensor_off` sozinho zera a caixa e cega os outros. Um `listen` que falha não mexe na caixa dos sensores já ligados. Exemplo: `apps/contador` (acelerômetro + batimentos); teste: `tests/test_lib_dois_sensores.py`.
 10. O callback pode estar rodando quando o app fecha: `destroy` desliga o sensor primeiro e não libera o bloco se `busy` estiver ligado.
 
 ## O que um app `.f3x` pode fazer

@@ -10,7 +10,9 @@
  * O callback roda na tarefa de sensores: só copia palavras (nada de LVGL, arquivo ou alocação). Ele recebe só o registro (byte 0 = id, dados a partir do byte 8), sem ponteiro do app.
  * Como um .f3x não tem globais graváveis, o app guarda o endereço do seu estado numa "caixa postal": uma palavra const volatile da própria imagem, que fica na RAM depois de
  * instalada. Por isso o app que usa sensores só funciona como .f3x.
- * Limite atual: uma caixa postal por app, logo UM sensor ligado por vez (sensor_off zera a caixa). Dois sensores juntos pedem estender este header. */
+ * Uma caixa postal por app, logo UM estado por app; mas vários sensores podem escrever nele ao mesmo tempo, um SensorLink por sensor, e o callback separa pelo byte 0.
+ * Com um sensor: sensor_on / sensor_off. Com dois ou mais: sensor_on em cada link, com o MESMO estado, e sensors_off com todos de uma vez (sensor_off sozinho zeraria a caixa
+ * e cegaria os outros). Um listen que falha não mexe na caixa dos que já estão ligados. */
 #ifndef F3_SENSOR_H
 #define F3_SENSOR_H
 #include "ui.h"
@@ -40,18 +42,21 @@ typedef struct {
     u8 id, on;                                                   /* on = 1 só depois de um listen que retornou 0 */
 } SensorLink;
 
-enum { SENSOR_OK = 0, SENSOR_REFUSED = 1, SENSOR_MISSING = 2, SENSOR_FAILED = 3 };
+enum { SENSOR_OK = 0, SENSOR_REFUSED = 1, SENSOR_MISSING = 2, SENSOR_FAILED = 3, SENSOR_BUSY = 4 };   /* BUSY: a caixa já aponta para outro estado */
 
 /* o hub tem o sensor e está pronto? */
 H int sensor_available(u32 id) { u32 m = SENSOR_MASK; return id < 31 && (m & 0x80000000u) && ((m >> id) & 1u); }
 
-/* liga o sensor `id`. `state` vai para a caixa postal ANTES do listen (o primeiro registro pode chegar já dentro dele). Já ligado: não faz nada. */
+/* liga o sensor `id`. `state` vai para a caixa postal ANTES do listen (o primeiro registro pode chegar já dentro dele). Já ligado: não faz nada.
+ * Se a caixa já aponta para outro estado, recusa (SENSOR_BUSY). Se o listen falha, a caixa volta ao que era: os sensores já ligados continuam escrevendo. */
 H int sensor_on(SensorLink *l, u32 id, sensor_cb_t cb, void *state) {
+    u32 prev = MAILBOX;
     if (l->on) return SENSOR_OK;
     if (id == SENSOR_WRIST_RAISE || id >= 31) return SENSOR_REFUSED;
     if (!sensor_available(id)) return SENSOR_MISSING;
+    if (prev && prev != (u32)state) return SENSOR_BUSY;
     l->id = (u8)id; l->cb = cb; MAILBOX = (u32)state;
-    if (sensor_listen_raw(id, cb) != 0) { MAILBOX = 0; return SENSOR_FAILED; }
+    if (sensor_listen_raw(id, cb) != 0) { MAILBOX = prev; return SENSOR_FAILED; }
     l->on = 1; return SENSOR_OK;
 }
 /* desliga, só se este link ligou. Pode ser chamada quantas vezes quiser: o unlisten sai uma vez só. */
@@ -59,5 +64,11 @@ H void sensor_off(SensorLink *l) {
     MAILBOX = 0;                                                 /* primeiro: o callback para de escrever no estado */
     if (!l->on) return;
     l->on = 0; sensor_unlisten_raw(l->id, l->cb);
+}
+/* desliga `n` links de uma vez: zera a caixa primeiro e faz um unlisten para cada link que ligou. Pode ser chamada quantas vezes quiser. */
+H void sensors_off(SensorLink *ls, u32 n) {
+    u32 i;
+    MAILBOX = 0;
+    for (i = 0; i < n; i++) sensor_off(&ls[i]);
 }
 #endif
