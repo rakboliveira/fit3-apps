@@ -1,0 +1,386 @@
+{
+ "_aviso": "Roteiro FICTÍCIO para testes e capturas de tela. Lugares, fusos, países e coordenadas são inventados (perto de lat 0, lng 0, no mar); nada aqui é de uma viagem real.",
+ "zones": [
+  {
+   "code": "CA",
+   "off": -180,
+   "name": "Casa"
+  },
+  {
+   "code": "LE",
+   "off": 120,
+   "name": "Leste"
+  },
+  {
+   "code": "NO",
+   "off": 60,
+   "name": "Norte"
+  }
+ ],
+ "days": [
+  {
+   "date": "2030-03-01",
+   "city": "Porto Fictício",
+   "title": "Chegada e passeio no porto",
+   "items": [
+    {
+     "kind": "section",
+     "title": "Manhã"
+    },
+    {
+     "kind": "leg",
+     "title": "Voo FX 100 Origem → Porto Fictício",
+     "startTime": "06:10",
+     "endTime": "09:40",
+     "mode": "flight",
+     "note": "Horários locais."
+    },
+    {
+     "kind": "stop",
+     "title": "Hotel Exemplo",
+     "place": "Hotel Exemplo",
+     "placeId": "p-hotel",
+     "startTime": "10:30",
+     "endTime": "11:00",
+     "note": "Deixar as malas."
+    },
+    {
+     "kind": "note",
+     "note": "Notas soltas não entram no relógio."
+    },
+    {
+     "kind": "stop",
+     "title": "Farol Velho",
+     "place": "Farol Velho",
+     "placeId": "p-farol",
+     "startTime": "11:30",
+     "endTime": "13:00",
+     "note": "Subida de 120 degraus. Levar água e chapéu; o vento é forte no alto e a vista dá para o porto inteiro."
+    },
+    {
+     "kind": "stop",
+     "title": "Almoço no Mercado Azul",
+     "place": "Mercado Azul",
+     "placeId": "p-mercado",
+     "startTime": "13:15",
+     "endTime": "14:30"
+    },
+    {
+     "kind": "leg",
+     "title": "Mercado → Museu do Mar",
+     "startTime": "14:30",
+     "endTime": "14:50",
+     "mode": "walk",
+     "durationMin": 20
+    },
+    {
+     "kind": "stop",
+     "title": "Museu do Mar",
+     "place": "Museu do Mar",
+     "placeId": "p-museu",
+     "startTime": "15:00",
+     "endTime": "17:30",
+     "note": "Fecha às 18h. Entrada com cartão."
+    },
+    {
+     "kind": "stop",
+     "title": "Pôr do sol no cais",
+     "place": "Cais Norte",
+     "placeId": "p-cais",
+     "startTime": "18:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Jantar",
+     "startTime": "20:00",
+     "endTime": "21:30"
+    },
+    {
+     "kind": "stop",
+     "title": "Volta ao Hotel Exemplo",
+     "place": "Hotel Exemplo",
+     "placeId": "p-hotel",
+     "startTime": "22:00"
+    },
+    {
+     "kind": "link",
+     "title": "site",
+     "url": "https://example.com"
+    }
+   ]
+  },
+  {
+   "date": "2030-03-02",
+   "city": "Porto Fictício",
+   "title": "Dia livre",
+   "items": [
+    {
+     "kind": "stop",
+     "title": "Despertar",
+     "startTime": "08:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Café da manhã",
+     "startTime": "08:30",
+     "endTime": "09:30"
+    },
+    {
+     "kind": "stop",
+     "title": "Loja sem coordenada",
+     "place": "Loja Sem Mapa",
+     "placeId": "p-semcoord",
+     "startTime": "10:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Descanso",
+     "startTime": "14:00"
+    }
+   ]
+  },
+  {
+   "date": "2030-03-03",
+   "city": "Serra Exemplo",
+   "title": "Estrada até a serra, com muitas paradas no caminho",
+   "items": [
+    {
+     "kind": "stop",
+     "title": "Saída do Hotel Exemplo",
+     "place": "Hotel Exemplo",
+     "placeId": "p-hotel",
+     "startTime": "07:00"
+    },
+    {
+     "kind": "leg",
+     "title": "Porto → Mirante",
+     "startTime": "07:00",
+     "endTime": "08:00",
+     "mode": "car",
+     "durationMin": 60
+    },
+    {
+     "kind": "stop",
+     "title": "Mirante da Curva",
+     "place": "Mirante da Curva",
+     "placeId": "p-mirante",
+     "startTime": "08:00",
+     "endTime": "08:20"
+    },
+    {
+     "kind": "stop",
+     "title": "Vila das Oliveiras",
+     "place": "Vila das Oliveiras",
+     "placeId": "p-vila",
+     "startTime": "09:00",
+     "endTime": "10:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Cooperativa de tapetes",
+     "place": "Cooperativa Exemplo",
+     "placeId": "p-coop",
+     "startTime": "10:15",
+     "endTime": "11:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Passo da Serra (2.260 m)",
+     "place": "Passo da Serra",
+     "placeId": "p-passo",
+     "startTime": "11:45",
+     "endTime": "12:15"
+    },
+    {
+     "kind": "stop",
+     "title": "Almoço na estrada",
+     "startTime": "12:30",
+     "endTime": "13:30"
+    },
+    {
+     "kind": "stop",
+     "title": "Castelo de Barro",
+     "place": "Castelo de Barro",
+     "placeId": "p-castelo",
+     "startTime": "14:30",
+     "endTime": "16:30",
+     "note": "Ponto marcado como aproximado no caderno de exemplo."
+    },
+    {
+     "kind": "stop",
+     "title": "Oficina de cerâmica",
+     "place": "Oficina Exemplo",
+     "placeId": "p-oficina",
+     "startTime": "16:45",
+     "endTime": "17:15"
+    },
+    {
+     "kind": "stop",
+     "title": "Pôr do sol no vale",
+     "place": "Vale Exemplo",
+     "placeId": "p-vale",
+     "startTime": "17:45"
+    },
+    {
+     "kind": "leg",
+     "title": "Vale → Pousada",
+     "startTime": "18:15",
+     "endTime": "18:45",
+     "mode": "car",
+     "durationMin": 30
+    },
+    {
+     "kind": "stop",
+     "title": "Pousada da Serra",
+     "place": "Pousada da Serra",
+     "placeId": "p-pousada",
+     "startTime": "19:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Jantar na pousada",
+     "startTime": "20:00"
+    },
+    {
+     "kind": "stop",
+     "title": "Descanso",
+     "startTime": "22:00"
+    }
+   ]
+  },
+  {
+   "date": "2030-03-04",
+   "city": "Cidade Exemplo",
+   "title": "Volta",
+   "items": [
+    {
+     "kind": "leg",
+     "title": "Pousada → Aeroporto",
+     "startTime": "05:00",
+     "endTime": "08:00",
+     "mode": "car",
+     "durationMin": 180
+    },
+    {
+     "kind": "stop",
+     "title": "Aeroporto Exemplo",
+     "place": "Aeroporto Exemplo",
+     "placeId": "p-aero",
+     "startTime": "08:00"
+    },
+    {
+     "kind": "stop",
+     "place": "Aeroporto Exemplo",
+     "placeId": "p-aero",
+     "startTime": "09:30"
+    }
+   ]
+  }
+ ],
+ "places": [
+  {
+   "id": "p-hotel",
+   "name": "Hotel Exemplo",
+   "country": "LE",
+   "lat": 0.01,
+   "lng": 0.01
+  },
+  {
+   "id": "p-farol",
+   "name": "Farol Velho",
+   "country": "LE",
+   "lat": 0.018,
+   "lng": 0.004
+  },
+  {
+   "id": "p-mercado",
+   "name": "Mercado Azul",
+   "country": "LE",
+   "lat": 0.012,
+   "lng": 0.015
+  },
+  {
+   "id": "p-museu",
+   "name": "Museu do Mar",
+   "country": "LE",
+   "lat": 0.006,
+   "lng": 0.02
+  },
+  {
+   "id": "p-cais",
+   "name": "Cais Norte",
+   "country": "LE",
+   "lat": 0.021,
+   "lng": 0.012
+  },
+  {
+   "id": "p-semcoord",
+   "name": "Loja Sem Mapa",
+   "country": "LE"
+  },
+  {
+   "id": "p-mirante",
+   "name": "Mirante da Curva",
+   "country": "NO",
+   "lat": 0.05,
+   "lng": 0.06
+  },
+  {
+   "id": "p-vila",
+   "name": "Vila das Oliveiras",
+   "country": "NO",
+   "lat": 0.1,
+   "lng": 0.11
+  },
+  {
+   "id": "p-coop",
+   "name": "Cooperativa Exemplo",
+   "country": "NO",
+   "lat": 0.105,
+   "lng": 0.118
+  },
+  {
+   "id": "p-passo",
+   "name": "Passo da Serra",
+   "country": "NO",
+   "lat": 0.16,
+   "lng": 0.15
+  },
+  {
+   "id": "p-castelo",
+   "name": "Castelo de Barro",
+   "country": "NO",
+   "lat": 0.21,
+   "lng": 0.23,
+   "approximate": true
+  },
+  {
+   "id": "p-oficina",
+   "name": "Oficina Exemplo",
+   "country": "NO",
+   "lat": 0.215,
+   "lng": 0.238
+  },
+  {
+   "id": "p-vale",
+   "name": "Vale Exemplo",
+   "country": "NO",
+   "lat": 0.2,
+   "lng": 0.26
+  },
+  {
+   "id": "p-pousada",
+   "name": "Pousada da Serra",
+   "country": "NO",
+   "lat": 0.19,
+   "lng": 0.27
+  },
+  {
+   "id": "p-aero",
+   "name": "Aeroporto Exemplo",
+   "country": "CA",
+   "lat": -0.03,
+   "lng": -0.04
+  }
+ ]
+}
