@@ -29,7 +29,7 @@ python -I tools/test.py           # build + todos os testes de emulador
 ```
 
 Precisa do fit3-toolkit ao lado desta pasta (`../fit3-toolkit`) ou em `FIT3_TOOLKIT`, e das imagens de teste que o toolkit gera a partir do **seu** firmware: [docs/testes.md](docs/testes.md).
-Instalar no relógio é com o `f3x_install.py` do toolkit, num firmware com o hub dele.
+Instalar no relógio é com o `f3x_install.py` do toolkit, num firmware com o hub dele. Do PC vazio ao primeiro flash: [docs/kit-flash/README.md](docs/kit-flash/README.md) e `python tools/kit/preparar.py`.
 
 ## Avisos
 
