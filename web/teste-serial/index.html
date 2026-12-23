@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste Web Serial: Galaxy Fit3 (só leitura)</title>
+<style>
+  :root { color-scheme: light dark; --borda: #8884; }
+  body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 12px; max-width: 760px; line-height: 1.4; }
+  h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  h2 { font-size: 1rem; margin: 18px 0 6px; }
+  p { margin: 4px 0; }
+  .aviso { border: 1px solid #c80; border-radius: 8px; padding: 8px; background: #c801; }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font-size: 1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--borda); flex: 1 1 140px; }
+  button.principal { font-weight: 600; }
+  button.fechar { border-color: #c33; }
+  button:disabled { opacity: .45; }
+  #resultado { border: 1px solid var(--borda); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, monospace; font-size: .85rem; min-height: 1.5em; }
+  #log { border: 1px solid var(--borda); border-radius: 8px; padding: 8px; height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, monospace; font-size: .75rem; }
+  small { opacity: .75; }
+</style>
+</head>
+<body>
+<h1>Teste Web Serial: Galaxy Fit3</h1>
+<p><b>Só lê.</b> Esta página não tem nenhum comando de gravação, de apagar ou de atualização: só pede o arquivo <code>/user/vg00.dat</code> e o lê até o fim.</p>
+<p class="aviso">Antes: feche o Galaxy Wearable. Depois do teste, toque em <b>Fechar</b>. Nunca use "Remover" da pulseira no Wearable.</p>
+
+<h2>1. Diagnóstico</h2>
+<p id="diag">…</p>
+
+<h2>2. Escolher a pulseira</h2>
+<p><small>Comece pela A. Se a pulseira não aparecer na lista, tente a B, depois a C e a D, e anote o que aparece em cada uma.</small></p>
+<div class="linha">
+  <button id="escA" class="principal">A: UUID da pulseira</button>
+  <button id="escB">B: sem filtro</button>
+  <button id="escC">C: SPP padrão</button>
+  <button id="escD">D: sem opções</button>
+  <button id="autorizadas">Portas já autorizadas</button>
+</div>
+
+<h2>3. Abrir e ler</h2>
+<div class="linha">
+  <button id="abrirLer" class="principal">Abrir e ler vg00.dat</button>
+  <button id="abrir">Abrir</button>
+  <button id="ler">Ler vg00.dat</button>
+</div>
+<p><small>Use "Abrir e ler" primeiro: a pulseira pode derrubar uma conexão parada por menos de um segundo.</small></p>
+<div id="resultado"></div>
+
+<h2>4. Fechar</h2>
+<div class="linha">
+  <button id="fechar" class="fechar principal">Fechar</button>
+</div>
+
+<h2>Log</h2>
+<div class="linha">
+  <button id="copiar" class="principal">Copiar o log</button>
+</div>
+<pre id="log"></pre>
+
+<!-- O núcleo: só lógica, sem página. O teste tests/test_teste_serial.py roda exatamente este bloco no Node e compara com o read_raw do fit3-toolkit. -->
+<script id="nucleo">
+var F3 = (function () {
+  "use strict";
+  var UUID_PULSEIRA = "db764ac8-4b08-7f25-aafe-59d03c27bae3";   // serviço serial da Fit3 (fit3-toolkit docs/protocol.md)
+  var UUID_SPP = "00001101-0000-1000-8000-00805f9b34fb";        // Serial Port Profile padrão
+  var CAMINHO = "/user/vg00.dat";
+  var LIMITE = 8192;                                            // um vgNN.dat tem até 4 KB
+
+  // ---------------------------------------------------------------------------------------------
+  // TRAVA DE SEGURANÇA. Esta página só pode LER. Tudo o que vai para a pulseira passa por
+  // Canal.enviar, e enviar só aceita exatamente os dois textos de PERMITIDOS (a leitura do
+  // fit3-toolkit, src/device/f3_link.py read_raw). Por cima disso, BLOQUEADOS recusa pelo começo
+  // ou pelo conteúdo os comandos que gravam, apagam ou instalam (docs/protocol.md e
+  // src/device/f3_flash.py), para que nem uma mudança descuidada em PERMITIDOS os deixe passar.
+  // Dados binários (os blocos de uma gravação) são recusados: só texto ASCII sai.
+  // ---------------------------------------------------------------------------------------------
+  var PERMITIDOS = ["061" + CAMINHO + "\0", "062"];
+  var BLOQUEADOS = [
+    // [começo, por quê]
+    ["3",     "família 30..34 = gravação de arquivo: 300 abre a transferência, 33bin,<caminho>,<tamanho> anuncia o arquivo, blocos+CRC32, 32 fim dos dados, 34 fecha (f3_flash.write_file)"],
+    ["00",    "00AT^OTA_UPDATE instala o firmware de /user/ota e reinicia a pulseira; não se cancela (f3_flash.start_update)"],
+    ["07",    "07... devolve eco; não entendido, fora do teste"],
+    ["AT^",   "comandos de fábrica AT^ (~300 nomes); sem documentação"],
+    ["FI^",   "comandos de fábrica FI^: FORMAT, RM e RMDIR apagam (docs/protocol.md: não experimentar)"],
+  ];
+  var BLOQUEADOS_EM_QUALQUER_LUGAR = ["AT^", "FI^", "OTA", "33bin"];
+
+  function conferir(texto) {
+    if (typeof texto !== "string") throw new Error("bloqueado: só texto pode ser enviado");
+    for (var i = 0; i < BLOQUEADOS.length; i++)
+      if (texto.indexOf(BLOQUEADOS[i][0]) === 0) throw new Error("bloqueado (" + BLOQUEADOS[i][1] + "): " + JSON.stringify(texto));
+    for (var j = 0; j < BLOQUEADOS_EM_QUALQUER_LUGAR.length; j++)
+      if (texto.indexOf(BLOQUEADOS_EM_QUALQUER_LUGAR[j]) >= 0) throw new Error("bloqueado (contém " + BLOQUEADOS_EM_QUALQUER_LUGAR[j] + "): " + JSON.stringify(texto));
+    if (PERMITIDOS.indexOf(texto) < 0) throw new Error("bloqueado (fora da lista de leitura): " + JSON.stringify(texto));
+    for (var k = 0; k < texto.length; k++) if (texto.charCodeAt(k) > 0x7e) throw new Error("bloqueado: só ASCII");
+    return new TextEncoder().encode(texto);
+  }
+
+  function hex(b) { var s = []; for (var i = 0; i < b.length; i++) s.push((b[i] < 16 ? "0" : "") + b[i].toString(16)); return s.join(" "); }
+  function hexCurto(b, max) { max = max || 48; return b.length <= max ? hex(b) : hex(b.subarray(0, max)) + " … (+" + (b.length - max) + " B)"; }
+  function visivel(b, max) {
+    max = max || 64; var s = "";
+    for (var i = 0; i < Math.min(b.length, max); i++) s += b[i] === 0 ? "\\0" : (b[i] >= 0x20 && b[i] < 0x7f ? String.fromCharCode(b[i]) : (b[i] === 10 ? "\\n" : "."));
+    return s + (b.length > max ? "…" : "");
+  }
+  function be32(b, o) { return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0; }
+  function juntar(a, b) { var c = new Uint8Array(a.length + b.length); c.set(a, 0); c.set(b, a.length); return c; }
+  function dormir(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // O canal: um buffer que recebe os pedaços que a porta entrega (eles não respeitam os quadros do protocolo)
+  // e devolve exatamente n bytes por vez. `escrever(bytes)` é a escrita crua da porta; só enviar() a usa.
+  function criarCanal(escrever) {
+    var buf = new Uint8Array(0), espera = null, fim = null;
+    function verificar() {
+      if (!espera) return;
+      if (buf.length >= espera.n) {
+        var e = espera, out = buf.slice(0, e.n); buf = buf.slice(e.n); espera = null; clearTimeout(e.t); e.ok(out);
+      } else if (fim) {
+        var e2 = espera; espera = null; clearTimeout(e2.t); e2.erro(fim);
+      }
+    }
+    return {
+      receber: function (pedaco) { buf = juntar(buf, pedaco); verificar(); },
+      terminar: function (erro) { if (!fim) fim = erro || new Error("a pulseira fechou a conexão"); verificar(); },
+      ler: function (n, ms) {
+        return new Promise(function (ok, erro) {
+          if (espera) return erro(new Error("já existe uma leitura em andamento"));
+          if (fim && buf.length < n) return erro(fim);
+          espera = { n: n, ok: ok, erro: erro, t: setTimeout(function () {
+            espera = null; erro(new Error("a pulseira não respondeu em " + ms + " ms (chegaram " + buf.length + " de " + n + " bytes)"));
+          }, ms) };
+          verificar();
+        });
+      },
+      drenar: async function (ms) { var n = buf.length; buf = new Uint8Array(0); await dormir(ms); n += buf.length; buf = new Uint8Array(0); return n; },
+      sobra: async function (ms) { await dormir(ms); var s = buf; buf = new Uint8Array(0); return s; },
+      enviar: async function (texto) { var b = conferir(texto); await escrever(b); },
+    };
+  }
+
+  // A leitura do fit3-toolkit (f3_link.read_raw): "061<caminho>\0" -> 0x40 + tamanho (32 bits, big endian) ou um texto
+  // "AT^FI..." se o arquivo não existe; depois "062" por bloco -> 0x40 + n (32 bits BE), n bytes, soma dos bytes (32 bits BE);
+  // e um último "062" encerra a exportação. Lê sempre até o fim: uma exportação aberta trava a pulseira até ela desistir.
+  // Não há CRC32 na leitura (o CRC32 é só dos blocos de gravação, que esta página não tem).
+  async function lerArquivo(canal, op) {
+    op = op || {};
+    var caminho = op.caminho || CAMINHO, limite = op.limite || LIMITE, log = op.log || function () {};
+    var drenados = await canal.drenar(op.drenarMs === undefined ? 300 : op.drenarMs);
+    if (drenados) log("descartados " + drenados + " bytes que já estavam no canal");
+    await canal.enviar("061" + caminho + "\0");
+    var h = await canal.ler(5, 15000);
+    if (h[0] !== 0x40) {
+      var resto = await canal.sobra(300);
+      return { existe: false, resposta: juntar(h, resto) };
+    }
+    var total = be32(h, 1);
+    log("cabeçalho: o arquivo tem " + total + " bytes");
+    if (total > limite) throw new Error(caminho + " tem " + total + " bytes, acima do limite de " + limite + " (nada foi lido; a exportação ficou aberta: se o Wearable travar, reinicie a pulseira)");
+    var dados = new Uint8Array(0), blocos = 0, erroSoma = null;
+    while (dados.length < total) {
+      await canal.enviar("062");
+      var hh = await canal.ler(5, 15000), n = be32(hh, 1);
+      if (hh[0] !== 0x40 || n === 0 || n > total - dados.length) throw new Error("bloco inválido na leitura: " + hex(hh));
+      var blk = await canal.ler(n, 60000), chk = be32(await canal.ler(4, 60000), 0);
+      var soma = 0; for (var i = 0; i < blk.length; i++) soma = (soma + blk[i]) >>> 0;
+      blocos++;
+      log("bloco " + blocos + ": " + n + " bytes, soma " + (soma === chk ? "confere" : "ERRADA (" + soma + " x " + chk + ")") + " (" + (dados.length + n) + " de " + total + ")");
+      if (soma !== chk && !erroSoma) erroSoma = "soma errada no bloco " + blocos + " (calculada " + soma + ", da pulseira " + chk + ")";
+      dados = juntar(dados, blk);
+    }
+    await canal.enviar("062");                                  // encerra a exportação
+    await dormir(100);
+    if (erroSoma) throw new Error(erroSoma + "; a leitura foi até o fim e a exportação foi encerrada");
+    return { existe: true, dados: dados, total: total, blocos: blocos };
+  }
+
+  async function sha256hex(b) {
+    if (!(globalThis.crypto && crypto.subtle)) return "(sem crypto.subtle: a página não está em HTTPS?)";
+    var d = new Uint8Array(await crypto.subtle.digest("SHA-256", b));
+    return hex(d).replace(/ /g, "");
+  }
+
+  return { UUID_PULSEIRA: UUID_PULSEIRA, UUID_SPP: UUID_SPP, CAMINHO: CAMINHO, PERMITIDOS: PERMITIDOS, BLOQUEADOS: BLOQUEADOS,
+           conferir: conferir, criarCanal: criarCanal, lerArquivo: lerArquivo, sha256hex: sha256hex, hex: hex, hexCurto: hexCurto, visivel: visivel };
+})();
+</script>
+
+<!-- A página: Web Serial, botões e log. -->
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var t0 = performance.now(), linhas = [];
+  var port = null, aberta = false, reader = null, writer = null, pump = null, canal = null, lendo = false, fechando = null, tAberta = 0;
+
+  function log(msg) {
+    linhas.push(String(Math.round(performance.now() - t0)).padStart(7) + " ms  " + msg);
+    var el = $("log"); el.textContent = linhas.join("\n"); el.scrollTop = el.scrollHeight;
+  }
+  function erroTxt(e) { return (e && e.name ? e.name + ": " : "") + (e && e.message ? e.message : String(e)); }
+  function botoes() {
+    var temSerial = "serial" in navigator;
+    ["escA", "escB", "escC", "escD", "autorizadas"].forEach(function (id) { $(id).disabled = !temSerial || lendo; });
+    $("abrir").disabled = !port || aberta || lendo;
+    $("abrirLer").disabled = !port || lendo;
+    $("ler").disabled = !aberta || lendo;
+    $("fechar").disabled = false;                               // sempre dá para fechar
+  }
+
+  // ---- 1. diagnóstico ----
+  async function diagnostico() {
+    log("início " + new Date().toISOString());
+    log("userAgent: " + navigator.userAgent);
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      try {
+        var v = await navigator.userAgentData.getHighEntropyValues(["fullVersionList", "platformVersion"]);
+        log("versões: " + (v.fullVersionList || []).map(function (b) { return b.brand + " " + b.version; }).join(", ") + "; plataforma " + v.platform + " " + v.platformVersion);
+      } catch (e) { log("userAgentData: " + erroTxt(e)); }
+    }
+    log("origem " + location.origin + "; isSecureContext=" + window.isSecureContext + "; navigator.serial " + ("serial" in navigator ? "EXISTE" : "NÃO existe"));
+    $("diag").textContent = ("serial" in navigator ? "navigator.serial existe. " : "navigator.serial NÃO existe neste navegador (precisa do Chrome Android recente, em HTTPS). ") +
+      (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["Chrome: ?"])[0];
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("connect", function (e) { log("evento connect: " + JSON.stringify(e.target.getInfo ? e.target.getInfo() : {})); });
+      navigator.serial.addEventListener("disconnect", function (e) {
+        log("evento disconnect: " + JSON.stringify(e.target.getInfo ? e.target.getInfo() : {}));
+        if (e.target === port) fechar("a porta se desconectou");
+      });
+    }
+    botoes();
+  }
+
+  function descrever(p) {
+    var info = {}; try { info = p.getInfo(); } catch (e) { info = { erro: erroTxt(e) }; }
+    return "getInfo() = " + JSON.stringify(info) + ("connected" in p ? "; connected=" + p.connected : "");
+  }
+
+  // ---- 2. escolher ----
+  var VARIANTES = {
+    A: { filters: [{ bluetoothServiceClassId: F3.UUID_PULSEIRA }], allowedBluetoothServiceClassIds: [F3.UUID_PULSEIRA] },
+    B: { allowedBluetoothServiceClassIds: [F3.UUID_PULSEIRA] },
+    C: { filters: [{ bluetoothServiceClassId: F3.UUID_SPP }] },
+    D: undefined,
+  };
+  async function escolher(nome) {
+    if (!("serial" in navigator)) return log("ERRO: navigator.serial não existe");
+    if (aberta) await fechar("trocar de porta");
+    log("requestPort variante " + nome + ": " + (VARIANTES[nome] ? JSON.stringify(VARIANTES[nome]) : "(sem opções)"));
+    try {
+      port = await navigator.serial.requestPort(VARIANTES[nome]);
+      log("porta escolhida (variante " + nome + "): " + descrever(port));
+    } catch (e) { log("requestPort " + nome + " falhou: " + erroTxt(e)); }
+    botoes();
+  }
+  async function autorizadas() {
+    try {
+      var ps = await navigator.serial.getPorts();
+      log("getPorts: " + ps.length + " porta(s)");
+      ps.forEach(function (p, i) { log("  [" + i + "] " + descrever(p)); });
+      var nossas = ps.filter(function (p) { try { return p.getInfo().bluetoothServiceClassId === F3.UUID_PULSEIRA; } catch (e) { return false; } });
+      if (!aberta && (nossas.length === 1 || ps.length === 1)) { port = nossas[0] || ps[0]; log("usando esta porta: " + descrever(port)); }
+    } catch (e) { log("getPorts falhou: " + erroTxt(e)); }
+    botoes();
+  }
+
+  // ---- 3. abrir e ler ----
+  async function abrir() {
+    if (!port) { log("escolha a pulseira antes"); return false; }
+    if (aberta) return true;
+    log("port.open({ baudRate: 115200 }) …");
+    var ti = performance.now();
+    try { await port.open({ baudRate: 115200 }); }
+    catch (e) { log("open FALHOU depois de " + Math.round(performance.now() - ti) + " ms: " + erroTxt(e)); botoes(); return false; }
+    aberta = true; tAberta = performance.now();
+    log("aberta em " + Math.round(tAberta - ti) + " ms; " + descrever(port));
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    var w = writer;
+    canal = F3.criarCanal(async function (b) {
+      log("-> " + b.length + " B: " + F3.hex(b) + "  \"" + F3.visivel(b) + "\"  (" + Math.round(performance.now() - tAberta) + " ms depois de abrir)");
+      await w.write(b);
+    });
+    var c = canal, r = reader;
+    pump = (async function () {
+      try {
+        for (;;) {
+          var x = await r.read();
+          if (x.done) { log("a leitura da porta terminou (done)"); break; }
+          if (x.value && x.value.length) { log("<- " + x.value.length + " B: " + F3.hexCurto(x.value) + "  \"" + F3.visivel(x.value, 32) + "\""); c.receber(x.value); }
+        }
+        c.terminar(new Error("a porta parou de entregar dados"));
+      } catch (e) { log("leitura da porta parou: " + erroTxt(e)); c.terminar(e); }
+    })();
+    botoes();
+    return true;
+  }
+
+  async function ler() {
+    if (lendo) return;
+    if (!canal) return log("abra a porta antes");
+    lendo = true; botoes(); $("resultado").textContent = "lendo…";
+    var ti = performance.now();
+    try {
+      var r = await F3.lerArquivo(canal, { log: log });
+      if (!r.existe) {
+        log("a pulseira respondeu, mas diz que o arquivo não existe: " + F3.hexCurto(r.resposta) + "  \"" + F3.visivel(r.resposta) + "\"");
+        $("resultado").textContent = "A pulseira RESPONDEU (o canal funciona), mas " + F3.CAMINHO + " não existe nela.";
+      } else {
+        var sha = await F3.sha256hex(r.dados);
+        var texto = new TextDecoder("utf-8", { fatal: false }).decode(r.dados.subarray(0, 400));
+        log("LEITURA OK: " + r.total + " bytes em " + r.blocos + " bloco(s), " + Math.round(performance.now() - ti) + " ms; sha256 " + sha);
+        $("resultado").textContent = "OK: " + F3.CAMINHO + "\ntamanho: " + r.total + " bytes (" + r.blocos + " bloco(s))\nsha256: " + sha + "\n\ncomeço:\n" + texto;
+      }
+    } catch (e) {
+      log("ERRO na leitura: " + erroTxt(e));
+      log("toque em Fechar. Se o Wearable travar depois, reinicie a pulseira.");
+      $("resultado").textContent = "ERRO: " + erroTxt(e);
+    } finally { lendo = false; botoes(); }
+  }
+
+  // ---- 4. fechar: sempre, também depois de erro ----
+  function fechar(motivo) {
+    if (fechando) return fechando;
+    fechando = (async function () {
+      log("fechar (" + motivo + ")");
+      if (canal) canal.terminar(new Error("a porta foi fechada"));
+      if (reader) { try { await reader.cancel(); } catch (e) { log("reader.cancel: " + erroTxt(e)); } }
+      if (pump) { try { await pump; } catch (e) { } }
+      if (reader) { try { reader.releaseLock(); } catch (e) { log("reader.releaseLock: " + erroTxt(e)); } }
+      if (writer) { try { writer.releaseLock(); } catch (e) { log("writer.releaseLock: " + erroTxt(e)); } }
+      reader = writer = pump = canal = null;
+      if (port && aberta) {
+        try { await port.close(); log("porta fechada"); } catch (e) { log("port.close: " + erroTxt(e)); }
+      } else log("nenhuma porta aberta");
+      aberta = false;
+    })();
+    return fechando.finally(function () { fechando = null; botoes(); });
+  }
+
+  async function copiar() {
+    var t = linhas.join("\n");
+    try { await navigator.clipboard.writeText(t); log("(log copiado: " + t.length + " caracteres)"); }
+    catch (e) {
+      var area = document.createElement("textarea"); area.value = t; document.body.appendChild(area); area.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e2) { }
+      document.body.removeChild(area);
+      log(ok ? "(log copiado)" : "não consegui copiar: selecione o texto do log e copie à mão (" + erroTxt(e) + ")");
+    }
+  }
+
+  $("escA").onclick = function () { escolher("A"); };
+  $("escB").onclick = function () { escolher("B"); };
+  $("escC").onclick = function () { escolher("C"); };
+  $("escD").onclick = function () { escolher("D"); };
+  $("autorizadas").onclick = autorizadas;
+  $("abrir").onclick = abrir;
+  $("ler").onclick = ler;
+  $("abrirLer").onclick = async function () { if (await abrir()) await ler(); };
+  $("fechar").onclick = function () { fechar("botão Fechar"); };
+  $("copiar").onclick = copiar;
+  window.addEventListener("pagehide", function () { if (aberta) fechar("saiu da página"); });
+  diagnostico();
+})();
+</script>
+</body>
+</html>
