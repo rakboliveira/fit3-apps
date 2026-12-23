@@ -7,6 +7,8 @@ A página **só lê**. Ela pede o `/user/vg00.dat` e o lê até o fim. Não tem 
 Endereço, depois de ativar o GitHub Pages (Settings → Pages → Deploy from a branch → `main` / `(root)`):
 https://rakboliveira.github.io/fit3-apps/web/teste-serial/
 
+![QR code da página](qrcode.svg)
+
 ## Antes
 
 - **Chrome atualizado.** Pelo caniuse, o Web Serial no Chrome Android aparece só a partir da versão **159**. Se o passo 1 disser que `navigator.serial` NÃO existe, tente o Chrome Beta, Dev ou Canary da Play Store, que são apps separados e não mexem no seu Chrome. (As fontes divergem sobre a versão: 137, 158 ou 159. O diagnóstico da página é o que vale.)
