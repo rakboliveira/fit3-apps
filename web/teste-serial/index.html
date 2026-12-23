@@ -194,7 +194,8 @@ var F3 = (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var t0 = performance.now(), linhas = [];
-  var port = null, aberta = false, reader = null, writer = null, pump = null, canal = null, lendo = false, fechando = null, tAberta = 0;
+  var port = null, aberta = false, reader = null, writer = null, pump = null, canal = null, lendo = false, abrindo = false, fechando = null, tAberta = 0;
+  function dormir(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   function log(msg) {
     linhas.push(String(Math.round(performance.now() - t0)).padStart(7) + " ms  " + msg);
@@ -202,11 +203,11 @@ var F3 = (function () {
   }
   function erroTxt(e) { return (e && e.name ? e.name + ": " : "") + (e && e.message ? e.message : String(e)); }
   function botoes() {
-    var temSerial = "serial" in navigator;
-    ["escA", "escB", "escC", "escD", "autorizadas"].forEach(function (id) { $(id).disabled = !temSerial || lendo; });
-    $("abrir").disabled = !port || aberta || lendo;
-    $("abrirLer").disabled = !port || lendo;
-    $("ler").disabled = !aberta || lendo;
+    var temSerial = "serial" in navigator, ocupado = lendo || abrindo || !!fechando;
+    ["escA", "escB", "escC", "escD", "autorizadas"].forEach(function (id) { $(id).disabled = !temSerial || ocupado; });
+    $("abrir").disabled = !port || aberta || ocupado;
+    $("abrirLer").disabled = !port || ocupado;
+    $("ler").disabled = !aberta || ocupado;
     $("fechar").disabled = false;                               // sempre dá para fechar
   }
 
@@ -270,10 +271,13 @@ var F3 = (function () {
   async function abrir() {
     if (!port) { log("escolha a pulseira antes"); return false; }
     if (aberta) return true;
+    if (abrindo || fechando) return false;
+    abrindo = true; botoes();
     log("port.open({ baudRate: 115200 }) …");
     var ti = performance.now();
     try { await port.open({ baudRate: 115200 }); }
-    catch (e) { log("open FALHOU depois de " + Math.round(performance.now() - ti) + " ms: " + erroTxt(e)); botoes(); return false; }
+    catch (e) { log("open FALHOU depois de " + Math.round(performance.now() - ti) + " ms: " + erroTxt(e)); abrindo = false; botoes(); return false; }
+    abrindo = false;
     aberta = true; tAberta = performance.now();
     log("aberta em " + Math.round(tAberta - ti) + " ms; " + descrever(port));
     writer = port.writable.getWriter();
@@ -327,16 +331,19 @@ var F3 = (function () {
     fechando = (async function () {
       log("fechar (" + motivo + ")");
       if (canal) canal.terminar(new Error("a porta foi fechada"));
-      if (reader) { try { await reader.cancel(); } catch (e) { log("reader.cancel: " + erroTxt(e)); } }
-      if (pump) { try { await pump; } catch (e) { } }
+      // cada espera tem limite de 3 s: o Fechar nunca fica preso
+      if (reader) { try { if (await Promise.race([reader.cancel().then(function () { return "ok"; }), dormir(3000)]) !== "ok") log("reader.cancel não terminou em 3 s; seguindo"); } catch (e) { log("reader.cancel: " + erroTxt(e)); } }
+      if (pump) { try { await Promise.race([pump, dormir(3000)]); } catch (e) { } }
       if (reader) { try { reader.releaseLock(); } catch (e) { log("reader.releaseLock: " + erroTxt(e)); } }
       if (writer) { try { writer.releaseLock(); } catch (e) { log("writer.releaseLock: " + erroTxt(e)); } }
       reader = writer = pump = canal = null;
       if (port && aberta) {
-        try { await port.close(); log("porta fechada"); } catch (e) { log("port.close: " + erroTxt(e)); }
+        try { if (await Promise.race([port.close().then(function () { return "ok"; }), dormir(5000)]) === "ok") log("porta fechada"); else log("port.close não terminou em 5 s: feche a aba"); }
+        catch (e) { log("port.close: " + erroTxt(e)); }
       } else log("nenhuma porta aberta");
       aberta = false;
     })();
+    botoes();
     return fechando.finally(function () { fechando = null; botoes(); });
   }
 

@@ -9,7 +9,7 @@ https://rakboliveira.github.io/fit3-apps/web/teste-serial/
 
 ## Antes
 
-- **Chrome atualizado.** Pelo caniuse, o Web Serial no Chrome Android aparece só a partir da versão **159**. Se o passo 1 disser que `navigator.serial` NÃO existe, tente o Chrome Beta, Dev ou Canary da Play Store, que são apps separados e não mexem no seu Chrome. O Canary é o que chega primeiro à 159.
+- **Chrome atualizado.** Pelo caniuse, o Web Serial no Chrome Android aparece só a partir da versão **159**. Se o passo 1 disser que `navigator.serial` NÃO existe, tente o Chrome Beta, Dev ou Canary da Play Store, que são apps separados e não mexem no seu Chrome. (As fontes divergem sobre a versão: 137, 158 ou 159. O diagnóstico da página é o que vale.)
 - **Galaxy Wearable fechado.** Ou com "Dispositivos próximos" do plugin da pulseira desligado: a pulseira atende um cliente por vez.
 - **Pulseira pareada com o celular**, como já está. O Web Serial só enxerga aparelhos pareados.
 - Tenha o `vg00.dat` do PC por perto, para comparar o tamanho e o SHA-256.
@@ -19,7 +19,7 @@ https://rakboliveira.github.io/fit3-apps/web/teste-serial/
 1. **Diagnóstico:** aparece sozinho. Confira se diz "navigator.serial existe".
 2. **A: UUID da pulseira:** escolha a pulseira na lista. Se ela não aparecer, cancele e tente a **B**, a **C** e a **D**, nessa ordem. Anote o que aparece na lista de cada uma.
 3. **Abrir e ler vg00.dat:** abre a porta e lê na hora. Se der erro, toque em **Fechar** e tente uma vez com **Abrir** e depois **Ler** separados.
-4. **Fechar:** sempre, no fim e depois de qualquer erro.
+4. **Fechar:** sempre, no fim e depois de qualquer erro. Se "porta fechada" não aparecer no log, feche a aba do Chrome.
 
 ## O que me mandar
 
